@@ -12,8 +12,17 @@ let activePoll = null;
 let selectedOptionId = null;
 let latestVotes = {};
 let activeTab = "vote";
+let renderedStructureKey = null;
 
 const CHECK = `<svg class="check" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.7 7.7-5.5 5.5a1 1 0 0 1-1.4 0l-2.5-2.5a1 1 0 1 1 1.4-1.4l1.8 1.8 4.8-4.8a1 1 0 0 1 1.4 1.4Z"/></svg>`;
+
+// Displays the custom character/text (e.g. "മ") instead of generic "Option A"
+function getOptionDisplay(o) {
+    const sub = (o.studio || "").trim();
+    const main = (o.name || "").trim();
+    if (sub) return sub;
+    return main;
+}
 
 function switchTab(tab) {
     activeTab = tab;
@@ -49,6 +58,7 @@ $("cast-vote-btn").addEventListener("click", async () => {
             body: JSON.stringify({ optionId: selectedOptionId, timestamp: Date.now() })
         });
         localStorage.setItem(`pv_voted_${activePoll.pollId}`, selectedOptionId);
+        renderedStructureKey = null;
         await sync();
         switchTab("results");
     } catch {
@@ -69,10 +79,7 @@ function renderVoteOptions() {
 
     container.innerHTML = activePoll.options.map(o => `
     <div class="row" role="radio" tabindex="0" data-id="${o.id}" aria-checked="${(lockedChoice || selectedOptionId) === o.id}">
-      <div>
-        <div class="name">${o.name}</div>
-        ${o.studio ? `<div class="studio">${o.studio}</div>` : ""}
-      </div>
+      <div class="name">${getOptionDisplay(o)}</div>
       ${CHECK}
     </div>
   `).join("");
@@ -118,46 +125,56 @@ function updateSubmitButton() {
     }
 }
 
+function buildResultDOM(lockedChoice) {
+    const buildList = (isObs) => activePoll.options.map(o => {
+        const isPicked = !isObs && lockedChoice === o.id;
+        const youTag = isPicked ? `<span class="you">Your pick</span>` : "";
+        return `
+      <div class="result ${isPicked ? "picked" : ""}" data-opt="${o.id}">
+        <div class="line">
+          <span class="name">${getOptionDisplay(o)}${youTag}</span>
+          <span class="pct tnum" data-pct>0%</span>
+        </div>
+        <div class="bar"><i data-bar style="width: 0%;"></i></div>
+      </div>
+    `;
+    }).join("");
+
+    $("mobile-results").innerHTML = buildList(false);
+    $("obs-results").innerHTML = buildList(true);
+}
+
 function renderResults() {
     if (!activePoll?.options) return;
+
+    const lockedChoice = localStorage.getItem(`pv_voted_${activePoll.pollId}`) || "";
+    const structureKey = `${activePoll.pollId}:${lockedChoice}:${activePoll.options.map(o => `${o.id}:${getOptionDisplay(o)}`).join(",")}`;
+
+    if (renderedStructureKey !== structureKey) {
+        renderedStructureKey = structureKey;
+        buildResultDOM(lockedChoice);
+    }
 
     const votes = Object.values(latestVotes[activePoll.pollId] || {});
     const total = votes.length;
     const counts = {};
     activePoll.options.forEach(o => counts[o.id] = 0);
     votes.forEach(v => { if (counts[v.optionId] !== undefined) counts[v.optionId] += 1; });
-
     const max = Math.max(...Object.values(counts), 1);
-    const lockedChoice = localStorage.getItem(`pv_voted_${activePoll.pollId}`);
 
-    const buildMarkup = (isObs) => activePoll.options.map(o => {
+    activePoll.options.forEach(o => {
         const count = counts[o.id] || 0;
         const pct = total > 0 ? Math.round((count / total) * 100) : 0;
         const isLead = total > 0 && count === max;
-        const youTag = !isObs && lockedChoice === o.id ? `<span class="you">Your pick</span>` : "";
-        const sub = isObs && o.studio ? `<div class="studio">${o.studio}</div>` : "";
-        return `
-      <div class="result ${isLead ? "lead" : ""}">
-        <div class="line">
-          <div>
-            <span class="name">${o.name}${youTag}</span>
-            ${sub}
-          </div>
-          <span class="pct tnum">${pct}%</span>
-        </div>
-        <div class="bar"><i data-w="${pct}"></i></div>
-      </div>
-    `;
-    }).join("");
 
-    $("mobile-results").innerHTML = buildMarkup(false);
-    $("obs-results").innerHTML = buildMarkup(true);
-
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        document.querySelectorAll(".bar i").forEach(el => {
-            el.style.width = el.dataset.w + "%";
+        document.querySelectorAll(`.result[data-opt="${o.id}"]`).forEach(row => {
+            row.classList.toggle("lead", isLead);
+            const pctEl = row.querySelector("[data-pct]");
+            const barEl = row.querySelector("[data-bar]");
+            if (pctEl && pctEl.textContent !== `${pct}%`) pctEl.textContent = `${pct}%`;
+            if (barEl && barEl.style.width !== `${pct}%`) barEl.style.width = `${pct}%`;
         });
-    }));
+    });
 }
 
 async function sync() {
@@ -190,6 +207,7 @@ async function sync() {
 
             if (isNew) {
                 selectedOptionId = null;
+                renderedStructureKey = null;
                 const alreadyVoted = localStorage.getItem(`pv_voted_${poll.pollId}`);
                 switchTab(alreadyVoted || closed ? "results" : "vote");
             }
