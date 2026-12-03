@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>PulseVote</title>
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/client.css">
+</head>
+
+<body>
+
+    <!-- Mobile Audience View (< 900px) -->
+    <div class="app">
+        <div class="top">
+            <span class="live"><span class="dot" id="mobile-dot"></span><span
+                    id="mobile-status">Connecting</span></span>
+            <span class="tnum" id="mobile-timer" hidden>00:00</span>
+        </div>
+
+        <div class="head">
+            <p class="round" id="mobile-round">Live Session</p>
+            <h1 id="mobile-title">Waiting for question…</h1>
+        </div>
+
+        <div class="seg" id="seg" data-tab="vote" role="tablist" aria-label="Poll view">
+            <span class="thumb"></span>
+            <button role="tab" id="tab-vote" aria-selected="true" aria-controls="panel-vote">Vote</button>
+            <button role="tab" id="tab-results" aria-selected="false" aria-controls="panel-results">Results</button>
+        </div>
+
+        <main>
+            <div role="tabpanel" id="panel-vote" aria-labelledby="tab-vote">
+                <div class="group" id="vote-options" role="radiogroup" aria-label="Poll choices"></div>
+                <div class="actions">
+                    <button class="btn" id="cast-vote-btn" disabled>Select an option</button>
+                </div>
+            </div>
+
+            <div role="tabpanel" id="panel-results" aria-labelledby="tab-results" hidden>
+                <div class="group" id="mobile-results"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Independent Desktop / OBS Stage Window (>= 900px) -->
+    <div class="obs-stage">
+        <div class="obs-top">
+            <span class="live"><span class="dot" id="obs-dot"></span><span id="obs-status">Live</span></span>
+            <span class="tnum" id="obs-timer" hidden>00:00</span>
+        </div>
+
+        <p class="obs-round" id="obs-round">Live Session</p>
+        <h1 class="obs-title" id="obs-title">Waiting for question…</h1>
+
+        <div class="obs-group" id="obs-results"></div>
+    </div>
+
+    <script type="module" src="js/client.js"></script>
+</body>
+
+</html>

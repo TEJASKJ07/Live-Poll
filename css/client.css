@@ -1,0 +1,356 @@
+.app {
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(22px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+}
+
+.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--label2);
+}
+
+.live {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--glass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+}
+
+.dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 8px var(--gold);
+}
+
+.dot.closed {
+    background: var(--label3);
+    box-shadow: none;
+}
+
+.head {
+    margin-top: 26px;
+}
+
+.round {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+h1 {
+    margin-top: 6px;
+    font-size: 31px;
+    line-height: 1.14;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+}
+
+/* Glass Segmented Control */
+.seg {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 24px;
+    padding: 3px;
+    border-radius: 12px;
+    background: rgba(12, 3, 22, 0.45);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.seg .thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc(50% - 3px);
+    border-radius: 9px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%);
+    border: 1px solid var(--gold-border);
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.35);
+    transition: transform .28s cubic-bezier(.3, .9, .3, 1);
+}
+
+.seg[data-tab="results"] .thumb {
+    transform: translateX(100%);
+}
+
+.seg button {
+    position: relative;
+    z-index: 1;
+    padding: 7px 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--label2);
+    transition: color .2s;
+}
+
+.seg button[aria-selected="true"] {
+    font-weight: 600;
+    color: var(--gold);
+}
+
+main {
+    flex: 1;
+    margin-top: 22px;
+}
+
+/* Glass Option Rows */
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    min-height: 62px;
+    cursor: pointer;
+    position: relative;
+    transition: background .16s;
+}
+
+.row:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.row:active {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.row+.row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    height: 1px;
+    background: var(--sep);
+}
+
+.row[aria-checked="true"] {
+    background: linear-gradient(90deg, rgba(242, 208, 145, 0.12) 0%, rgba(242, 208, 145, 0.04) 100%);
+}
+
+.row .name {
+    font-size: 17px;
+    font-weight: 500;
+}
+
+.row[aria-checked="true"] .name {
+    color: var(--gold);
+    font-weight: 600;
+}
+
+.row .studio {
+    font-size: 14px;
+    color: var(--label2);
+    margin-top: 2px;
+}
+
+.check {
+    width: 22px;
+    height: 22px;
+    color: var(--gold);
+    opacity: 0;
+    transform: scale(.6);
+    transition: opacity .15s, transform .25s cubic-bezier(.3, 1.6, .5, 1);
+    flex-shrink: 0;
+}
+
+.row[aria-checked="true"] .check {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.actions {
+    margin-top: 22px;
+}
+
+/* Glass Results (Percentage Only) */
+.result {
+    padding: 16px 18px;
+    position: relative;
+}
+
+.result+.result::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    height: 1px;
+    background: var(--sep);
+}
+
+.result .line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.result .name {
+    font-size: 17px;
+    font-weight: 500;
+}
+
+.result .you {
+    color: var(--gold);
+    font-size: 12px;
+    font-weight: 600;
+    margin-left: 8px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--gold-soft);
+    border: 1px solid var(--gold-border);
+}
+
+.result .pct {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--label2);
+}
+
+.bar {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    margin-top: 11px;
+    overflow: hidden;
+}
+
+.bar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    transition: width .7s cubic-bezier(.2, .8, .2, 1);
+}
+
+.result.lead .name {
+    font-weight: 600;
+}
+
+.result.lead .pct {
+    color: var(--gold);
+    font-weight: 700;
+}
+
+.result.lead .bar i {
+    background: linear-gradient(90deg, rgba(242, 208, 145, 0.65) 0%, #F2D091 100%);
+    box-shadow: 0 0 12px rgba(242, 208, 145, 0.4);
+}
+
+/* Independent Desktop / OBS Stage Window (>= 900px) */
+.obs-stage {
+    display: none;
+}
+
+@media (min-width: 900px) {
+    .app {
+        display: none;
+    }
+
+    .obs-stage {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        max-width: 960px;
+        margin: 0 auto;
+        min-height: 100vh;
+        padding: 48px 44px;
+    }
+
+    .obs-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--label2);
+    }
+
+    .obs-round {
+        margin-top: 28px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--gold);
+    }
+
+    .obs-title {
+        margin-top: 10px;
+        font-size: 48px;
+        line-height: 1.12;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+    }
+
+    .obs-group {
+        margin-top: 38px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.035) 100%);
+        backdrop-filter: blur(32px) saturate(165%);
+        -webkit-backdrop-filter: blur(32px) saturate(165%);
+        border: 1px solid var(--glass-border);
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow:
+            0 28px 60px -16px rgba(6, 1, 14, 0.8),
+            inset 0 1px 0 0 var(--glass-specular);
+    }
+
+    .obs-group .result {
+        padding: 26px 32px;
+    }
+
+    .obs-group .result+.result::before {
+        left: 32px;
+        right: 32px;
+    }
+
+    .obs-group .result .name {
+        font-size: 25px;
+        font-weight: 600;
+    }
+
+    .obs-group .result .studio {
+        font-size: 16px;
+        color: var(--label2);
+        margin-top: 3px;
+    }
+
+    .obs-group .result .pct {
+        font-size: 30px;
+        font-weight: 700;
+    }
+
+    .obs-group .bar {
+        height: 11px;
+        margin-top: 15px;
+    }
+}
