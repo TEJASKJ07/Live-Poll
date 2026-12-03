@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 import { FIREBASE_CONFIG } from "./firebase-config.js";
+import { computePollTallies } from "./poll-utils.js";
 
 const $ = id => document.getElementById(id);
 const app = initializeApp(FIREBASE_CONFIG);
@@ -14,6 +15,7 @@ let questions = JSON.parse(localStorage.getItem("pv_admin_queue") || "null") || 
         status: "Draft",
         hasTimer: false,
         durationSec: 45,
+        allowMultiple: false,
         title: "New question",
         options: [
             { id: "a", name: "Option A", studio: "" },
@@ -87,6 +89,14 @@ $("toggle-timer").addEventListener("change", () => {
     syncTimerRow(q.hasTimer);
 });
 
+$("toggle-multi").addEventListener("change", () => {
+    const q = activeQ();
+    if (!q) return;
+    q.allowMultiple = $("toggle-multi").checked;
+    save();
+    renderQueue();
+});
+
 $("inp-duration").addEventListener("input", () => {
     const q = activeQ();
     if (!q) return;
@@ -118,6 +128,7 @@ $("add-q-btn").addEventListener("click", () => {
         status: "Draft",
         hasTimer: false,
         durationSec: 45,
+        allowMultiple: false,
         title: "New question",
         options: [
             { id: "a", name: "Option A", studio: "" },
@@ -159,6 +170,7 @@ $("push-live-btn").addEventListener("click", async () => {
         question: q.title,
         status: "OPEN",
         hasTimer,
+        allowMultiple: !!q.allowMultiple,
         options: q.options,
         openedAt: now,
         expiresAt: hasTimer ? now + durationSec * 1000 : null
@@ -205,7 +217,7 @@ function renderQueue() {
     list.innerHTML = questions.map((q, idx) => `
     <div class="q-item ${q.id === activeQuestionId ? "active" : ""}" data-id="${q.id}">
       <div style="min-width:0; flex:1;">
-        <div class="q-meta">${q.round} · ${q.status}</div>
+        <div class="q-meta">${q.round} · ${q.status}${q.allowMultiple ? " · Multi" : ""}</div>
         <div class="q-title">${q.title}</div>
       </div>
       <div class="q-controls">
@@ -267,12 +279,7 @@ function renderAdminResults() {
         return;
     }
 
-    const votes = Object.values(liveVotes[livePoll.pollId] || {});
-    const total = votes.length;
-    const counts = {};
-    livePoll.options.forEach(o => counts[o.id] = 0);
-    votes.forEach(v => { if (counts[v.optionId] !== undefined) counts[v.optionId] += 1; });
-    const max = Math.max(...Object.values(counts), 1);
+    const { total, counts, max } = computePollTallies(livePoll.options, liveVotes[livePoll.pollId]);
 
     container.innerHTML = livePoll.options.map(o => {
         const count = counts[o.id] || 0;
@@ -296,6 +303,7 @@ function renderAll() {
     $("inp-title").value = q.title;
     $("inp-round").value = q.round;
     $("inp-duration").value = q.durationSec || 45;
+    $("toggle-multi").checked = !!q.allowMultiple;
     syncTimerRow(q.hasTimer);
     renderQueue();
     renderOptions();

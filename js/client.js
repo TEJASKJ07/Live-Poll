@@ -1,4 +1,5 @@
 import { RTDB_BASE_URL } from "./firebase-config.js";
+import { computePollTallies } from "./poll-utils.js";
 
 const $ = id => document.getElementById(id);
 
@@ -9,12 +10,27 @@ if (!voterId) {
 }
 
 let activePoll = null;
-let selectedOptionId = null;
+let selectedOptionIds = [];
 let latestVotes = {};
 let activeTab = "vote";
 let renderedStructureKey = null;
 
 const CHECK = `<svg class="check" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.7 7.7-5.5 5.5a1 1 0 0 1-1.4 0l-2.5-2.5a1 1 0 1 1 1.4-1.4l1.8 1.8 4.8-4.8a1 1 0 0 1 1.4 1.4Z"/></svg>`;
+const MULTI_CHECK = `<span class="check-multi" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg></span>`;
+
+function getLockedChoices(pollId) {
+    const raw = localStorage.getItem(`pv_voted_${pollId}`);
+    if (!raw) return [];
+    if (raw.startsWith("[")) {
+        try {
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    }
+    return [raw];
+}
 
 // Displays the custom character/text (e.g. "മ") instead of generic "Option A"
 function getOptionDisplay(o) {
@@ -46,18 +62,26 @@ function isClosed() {
 }
 
 $("cast-vote-btn").addEventListener("click", async () => {
-    if (!activePoll || isClosed() || !selectedOptionId) return;
+    if (!activePoll || isClosed() || selectedOptionIds.length === 0) return;
     const btn = $("cast-vote-btn");
     btn.disabled = true;
     btn.textContent = "Submitting…";
+
+    const isMulti = !!activePoll.allowMultiple;
+    const payload = isMulti
+        ? { optionIds: selectedOptionIds, timestamp: Date.now() }
+        : { optionId: selectedOptionIds[0], timestamp: Date.now() };
 
     try {
         await fetch(`${RTDB_BASE_URL}/votes/${activePoll.pollId}/${voterId}.json`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ optionId: selectedOptionId, timestamp: Date.now() })
+            body: JSON.stringify(payload)
         });
-        localStorage.setItem(`pv_voted_${activePoll.pollId}`, selectedOptionId);
+        localStorage.setItem(
+            `pv_voted_${activePoll.pollId}`,
+            isMulti ? JSON.stringify(selectedOptionIds) : selectedOptionIds[0]
+        );
         renderedStructureKey = null;
         await sync();
         switchTab("results");
@@ -69,25 +93,43 @@ $("cast-vote-btn").addEventListener("click", async () => {
 
 function renderVoteOptions() {
     const container = $("vote-options");
+    const hint = $("vote-hint");
     if (!activePoll?.options) {
         container.innerHTML = "";
+        if (hint) hint.hidden = true;
         return;
     }
 
-    const lockedChoice = localStorage.getItem(`pv_voted_${activePoll.pollId}`);
+    const isMulti = !!activePoll.allowMultiple;
+    const lockedChoices = getLockedChoices(activePoll.pollId);
+    const hasVoted = lockedChoices.length > 0;
     const closed = isClosed();
+    const checkedIds = hasVoted ? lockedChoices : selectedOptionIds;
+
+    if (hint) hint.hidden = !isMulti || hasVoted || closed;
+    container.setAttribute("role", isMulti ? "group" : "radiogroup");
+
+    const rowRole = isMulti ? "checkbox" : "radio";
+    const indicator = isMulti ? MULTI_CHECK : CHECK;
 
     container.innerHTML = activePoll.options.map(o => `
-    <div class="row" role="radio" tabindex="0" data-id="${o.id}" aria-checked="${(lockedChoice || selectedOptionId) === o.id}">
+    <div class="row" role="${rowRole}" tabindex="0" data-id="${o.id}" aria-checked="${checkedIds.includes(o.id)}">
       <div class="name">${getOptionDisplay(o)}</div>
-      ${CHECK}
+      ${indicator}
     </div>
   `).join("");
 
-    if (!lockedChoice && !closed) {
+    if (!hasVoted && !closed) {
         container.querySelectorAll(".row").forEach(el => {
             const pick = () => {
-                selectedOptionId = el.dataset.id;
+                const id = el.dataset.id;
+                if (isMulti) {
+                    selectedOptionIds = selectedOptionIds.includes(id)
+                        ? selectedOptionIds.filter(x => x !== id)
+                        : [...selectedOptionIds, id];
+                } else {
+                    selectedOptionIds = [id];
+                }
                 renderVoteOptions();
                 updateSubmitButton();
             };
@@ -107,27 +149,30 @@ function renderVoteOptions() {
 function updateSubmitButton() {
     const btn = $("cast-vote-btn");
     if (!activePoll) return;
-    const lockedChoice = localStorage.getItem(`pv_voted_${activePoll.pollId}`);
+    const lockedChoices = getLockedChoices(activePoll.pollId);
     const closed = isClosed();
+    const isMulti = !!activePoll.allowMultiple;
 
-    if (lockedChoice) {
+    if (lockedChoices.length > 0) {
         btn.disabled = true;
         btn.textContent = "Vote Recorded";
     } else if (closed) {
         btn.disabled = true;
         btn.textContent = "Voting Closed";
-    } else if (selectedOptionId) {
+    } else if (selectedOptionIds.length > 0) {
         btn.disabled = false;
-        btn.textContent = "Cast Vote";
+        btn.textContent = isMulti && selectedOptionIds.length > 1
+            ? `Cast Vote (${selectedOptionIds.length})`
+            : "Cast Vote";
     } else {
         btn.disabled = true;
-        btn.textContent = "Select an option";
+        btn.textContent = isMulti ? "Select one or more options" : "Select an option";
     }
 }
 
-function buildResultDOM(lockedChoice) {
+function buildResultDOM(lockedChoices) {
     const buildList = (isObs) => activePoll.options.map(o => {
-        const isPicked = !isObs && lockedChoice === o.id;
+        const isPicked = !isObs && lockedChoices.includes(o.id);
         const youTag = isPicked ? `<span class="you">Your pick</span>` : "";
         return `
       <div class="result ${isPicked ? "picked" : ""}" data-opt="${o.id}">
@@ -147,20 +192,15 @@ function buildResultDOM(lockedChoice) {
 function renderResults() {
     if (!activePoll?.options) return;
 
-    const lockedChoice = localStorage.getItem(`pv_voted_${activePoll.pollId}`) || "";
-    const structureKey = `${activePoll.pollId}:${lockedChoice}:${activePoll.options.map(o => `${o.id}:${getOptionDisplay(o)}`).join(",")}`;
+    const lockedChoices = getLockedChoices(activePoll.pollId);
+    const structureKey = `${activePoll.pollId}:${lockedChoices.join(",")}:${activePoll.options.map(o => `${o.id}:${getOptionDisplay(o)}`).join(",")}`;
 
     if (renderedStructureKey !== structureKey) {
         renderedStructureKey = structureKey;
-        buildResultDOM(lockedChoice);
+        buildResultDOM(lockedChoices);
     }
 
-    const votes = Object.values(latestVotes[activePoll.pollId] || {});
-    const total = votes.length;
-    const counts = {};
-    activePoll.options.forEach(o => counts[o.id] = 0);
-    votes.forEach(v => { if (counts[v.optionId] !== undefined) counts[v.optionId] += 1; });
-    const max = Math.max(...Object.values(counts), 1);
+    const { total, counts, max } = computePollTallies(activePoll.options, latestVotes[activePoll.pollId]);
 
     activePoll.options.forEach(o => {
         const count = counts[o.id] || 0;
@@ -206,9 +246,9 @@ async function sync() {
             $("obs-title").textContent = titleText;
 
             if (isNew) {
-                selectedOptionId = null;
+                selectedOptionIds = [];
                 renderedStructureKey = null;
-                const alreadyVoted = localStorage.getItem(`pv_voted_${poll.pollId}`);
+                const alreadyVoted = getLockedChoices(poll.pollId).length > 0;
                 switchTab(alreadyVoted || closed ? "results" : "vote");
             }
 
